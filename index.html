@@ -3238,7 +3238,7 @@ async function confirmTkm() {
   if(!billDate){sal('tbErr','&#9888; Billing date required.');return;}
   hal('tbErr');closeOL('tkmOL');showLoad('Registering TKM Billed...');
   try {
-    var r=await APOST({action:'addTKMBilled',chassis:chassis,model:model,variant:variant,fuel:fuel,colour:colour,interior:interior,suffix:suffix,billingDate:billDate,invoiceNo:inv,billedBy:U.name,timestamp:nowISO()});
+    var r=await APOST({action:'addTKMBilled',chassis:chassis,model:model,variant:variant,fuel:fuel,colour:colour,interior:interior,suffix:suffix,billingDate:billDate,invoiceNo:inv,billedBy:U.name,mfgYear:gv('tbMfgYear'),timestamp:nowISO()});
     hideLoad();
     if(r.success||r.offline) { showSucc('&#128203;','TKM Billed Registered!','Awaiting physical arrival.',[{k:'Chassis',v:chassis},{k:'Model',v:model+' '+variant}]); loadAllStock(); }
     else if(r.duplicate) { openOL('tkmOL'); sal('tbErr','⛔ Chassis '+chassis+' already exists — '+(r.details?(r.details.model+' '+r.details.variant+' · '+r.details.location):'duplicate entry')+'.'); }
@@ -3392,7 +3392,7 @@ async function tsSubmit() {
   var ok=0,fail=0;
   for(var i=0;i<TS.vehs.length;i++) {
     var v=TS.vehs[i];
-    try { await APOST({action:'addNewVehicle',chassis:v.chassis,model:v.model,variant:v.variant,fuel:v.fuel,colour:v.colour,interior:v.interior,suffix:v.suffix,dispatch:v.dispatch||today(),arrival:today(),location:td.location,status:'In Stock',source:td.source,coDealerName:td.coDealerName,trailerNo:td.trailerNo,transporter:td.transporter,driverName:td.driverName,driverMobile:td.driverMobile,reportingDateTime:td.reportingDT,receivedBy:td.receivedBy,gateEntry:true,remarks:v.remarks||td.remarks||'',timestamp:nowISO()}); ok++; }
+    try { await APOST({action:'addNewVehicle',chassis:v.chassis,model:v.model,variant:v.variant,fuel:v.fuel,colour:v.colour,interior:v.interior,suffix:v.suffix,dispatch:v.dispatch||today(),arrival:today(),location:td.location,status:'In Stock',source:td.source,coDealerName:td.coDealerName,trailerNo:td.trailerNo,transporter:td.transporter,driverName:td.driverName,driverMobile:td.driverMobile,reportingDateTime:td.reportingDT,receivedBy:td.receivedBy,gateEntry:true,remarks:v.remarks||td.remarks||'',mfgYear:v.mfgYear||'',timestamp:nowISO()}); ok++; }
     catch(e) { fail++; }
   }
   nx.disabled=false;hideLoad();$('TS').classList.remove('open');
