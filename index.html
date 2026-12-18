@@ -617,7 +617,7 @@ select.if{-webkit-appearance:none;appearance:none}
   <div id="voSecSend">
 
    <!-- Type selector -->
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
     <button id="voBtnTD" onclick="voSetMode('TestDrive')" class="vo-type-btn vo-type-on">
      <span style="font-size:22px;display:block;margin-bottom:4px">🧑‍💼</span>
      <span style="font-size:12px;font-weight:800;letter-spacing:.2px">Test Drive</span>
@@ -625,6 +625,10 @@ select.if{-webkit-appearance:none;appearance:none}
     <button id="voBtnAC" onclick="voSetMode('Activity')" class="vo-type-btn">
      <span style="font-size:22px;display:block;margin-bottom:4px">🎪</span>
      <span style="font-size:12px;font-weight:800;letter-spacing:.2px">Activity</span>
+    </button>
+    <button id="voBtnDV" onclick="voSetMode('Delivery')" class="vo-type-btn">
+     <span style="font-size:22px;display:block;margin-bottom:4px">🎁</span>
+     <span style="font-size:12px;font-weight:800;letter-spacing:.2px">Delivery outside</span>
     </button>
    </div>
 
@@ -731,6 +735,42 @@ select.if{-webkit-appearance:none;appearance:none}
       <div><label class="il">Expected Return</label><input class="if" id="voACRet" type="datetime-local" style="font-size:12px"></div>
      </div>
      <div style="margin-top:12px"><label class="il">Remarks</label><input class="if" id="voACRem" type="text" placeholder="Optional notes"></div>
+    </div>
+   </div>
+
+   <!-- DELIVERY OUTSIDE fields (18 Dec 2026): new car taken to the customer's premises or a DSA office -->
+   <div id="voDVFields" style="display:none">
+    <div class="card" style="margin-bottom:12px">
+     <div class="vo-sec-label">🎁 Delivery Details</div>
+     <div class="ig"><label class="il">Delivering at <span class="vo-req">*</span></label>
+      <select class="if" id="voDVWhere" onchange="voDVWhere()">
+       <option value="">-- Select --</option>
+       <option>Customer premises</option>
+       <option>DSA office</option>
+      </select>
+     </div>
+     <div class="ig"><label class="il" id="voDVLocLbl">Delivery address <span class="vo-req">*</span></label><input class="if" id="voDVLoc" type="text" placeholder="Full address"></div>
+     <div class="ig"><label class="il">Customer Name <span class="vo-req">*</span></label><input class="if" id="voDVCust" type="text" placeholder="As on the billing file"></div>
+     <div class="ig"><label class="il">Customer Mobile <span class="vo-req">*</span></label><input class="if" id="voDVMobile" type="tel" placeholder="10-digit number" maxlength="10" inputmode="numeric"></div>
+     <div class="ig"><label class="il">SO / TL Name <span class="vo-req">*</span></label><input class="if" id="voDVSO" type="text" placeholder="Responsible Sales Officer or Team Leader"></div>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+     <div class="vo-sec-label">🧑‍✈️ Driver / DL Details</div>
+     <div class="ig"><label class="il">Driver Name <span class="vo-req">*</span></label><input class="if" id="voDVDriver" type="text" placeholder="Person driving the vehicle"></div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label class="il">DL Number <span class="vo-req">*</span></label><input class="if" id="voDVDL" type="text" placeholder="DL No." style="text-transform:uppercase;font-size:12px" oninput="this.value=this.value.toUpperCase()"></div>
+      <div>
+       <label class="il">DL Photo <span class="vo-req">*</span></label>
+       <div id="voDVPhotoBox" onclick="$('voDVPhotoInput').click()" style="background:#F9FAFB;border:2px dashed #D1D5DB;border-radius:var(--rs);height:44px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:#6B7280">
+        <span style="font-size:18px">📷</span> Tap
+       </div>
+       <input type="file" id="voDVPhotoInput" accept="image/*" capture="environment" style="display:none" onchange="voDVPhotoSelected(this)">
+      </div>
+     </div>
+     <div id="voDVDLPreview" style="display:none;margin-top:8px"></div>
+     <div style="margin-top:12px"><label class="il">Out Time</label><input class="if" id="voDVOut" type="datetime-local" style="font-size:12px"></div>
+     <div style="margin-top:12px"><label class="il">Remarks</label><input class="if" id="voDVRem" type="text" placeholder="Optional notes"></div>
+     <div style="font-size:11px;color:var(--g4);margin-top:10px">The car stays in stock until the delivery is recorded in New Vehicle Billing; this trip then closes by itself. If the car comes back undelivered, receive it back as usual.</div>
     </div>
    </div>
 
@@ -2089,6 +2129,7 @@ var voSubSection='send';
 var voHsrpOk=null;
 var voDLPhotoB64='';
 var voACDLPhotoB64='';
+var voDVDLPhotoB64='';
 var voRetEntry=null; // the "currently out" entry being returned
 
 // ── Sub-tab switcher ──
@@ -2120,9 +2161,27 @@ function voSetMode(m){
   voMode=m;
   $('voTDFields').style.display=m==='TestDrive'?'':'none';
   $('voACFields').style.display=m==='Activity'?'':'none';
-  var td=$('voBtnTD'),ac=$('voBtnAC');
+  $('voDVFields').style.display=m==='Delivery'?'':'none';
+  var td=$('voBtnTD'),ac=$('voBtnAC'),dv=$('voBtnDV');
   if(td){td.className='vo-type-btn'+(m==='TestDrive'?' vo-type-on':'');}
   if(ac){ac.className='vo-type-btn'+(m==='Activity'?' vo-type-on':'');}
+  if(dv){dv.className='vo-type-btn'+(m==='Delivery'?' vo-type-on':'');}
+}
+function voDVWhere(){
+  var w=($('voDVWhere')||{}).value, l=$('voDVLocLbl'), i=$('voDVLoc');
+  if(l) l.innerHTML=(w==='DSA office'?'DSA name and office address':'Delivery address')+' <span class="vo-req">*</span>';
+  if(i) i.placeholder=w==='DSA office'?'e.g. Sharma Finance, Mahendragarh Road, Narnaul':'Full address';
+}
+function voDVPhotoSelected(inp){
+  var f=inp.files[0]; if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(e){
+    voDVDLPhotoB64=e.target.result;
+    $('voDVPhotoBox').innerHTML='<span style="font-size:14px">✅</span><span style="font-size:12px;font-weight:700;color:#059669">DL captured — tap to retake</span>';
+    var pv=$('voDVDLPreview');
+    if(pv){pv.style.display='block';pv.innerHTML='<img src="'+e.target.result+'" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;border:1px solid #D1FAE5">';}
+  };
+  rd.readAsDataURL(f);
 }
 
 // ── HSRP toggle ──
@@ -2185,7 +2244,10 @@ function voErrClear(){var e=$('voErr');if(e)e.style.display='none';}
 
 // ── Init / reset Send Out section ──
 function initVOut(){
-  voMode='TestDrive'; voHsrpOk=null; voDLPhotoB64=''; voACDLPhotoB64='';
+  voMode='TestDrive'; voHsrpOk=null; voDLPhotoB64=''; voACDLPhotoB64=''; voDVDLPhotoB64='';
+  ['voDVWhere','voDVLoc','voDVCust','voDVMobile','voDVSO','voDVDriver','voDVDL','voDVRem'].forEach(function(k){if($(k))$(k).value='';});
+  var dvb=$('voDVPhotoBox'); if(dvb)dvb.innerHTML='<span style="font-size:18px">📷</span><span style="font-size:12px;font-weight:700;color:#6B7280"> Tap</span>';
+  var dvp=$('voDVDLPreview'); if(dvp)dvp.style.display='none';
   voSubTab('send');
   voSetMode('TestDrive');
   // Reset chassis
@@ -2209,6 +2271,7 @@ function initVOut(){
   var local=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes());
   if($('voTDOut'))$('voTDOut').value=local;
   if($('voACOut'))$('voACOut').value=local;
+  if($('voDVOut'))$('voDVOut').value=local;
   voErrClear();
 }
 
@@ -2240,6 +2303,26 @@ async function doVehicleOut(){
     payload.outTime=($('voTDOut')||{}).value||'';
     payload.expectedReturn=($('voTDRet')||{}).value||'';
     payload.remarks=($('voTDRem')||{}).value||'';
+  } else if(voMode==='Delivery'){
+    var g=function(k){return (($(k)||{}).value||'').trim();};
+    if(!g('voDVWhere')){voShowErr('Choose where the car is being delivered: customer premises or DSA office.');return;}
+    if(!g('voDVLoc')){voShowErr(g('voDVWhere')==='DSA office'?'DSA name and office address are required.':'Delivery address is required.');return;}
+    if(!g('voDVCust')){voShowErr('Customer name is required.');return;}
+    if(g('voDVMobile').length<10){voShowErr('Valid 10-digit customer mobile number is required.');return;}
+    if(!g('voDVSO')){voShowErr('SO / TL name is required.');return;}
+    if(!g('voDVDriver')){voShowErr('Driver name is required.');return;}
+    if(!g('voDVDL')){voShowErr('Driving Licence number is required.');return;}
+    if(!voDVDLPhotoB64){voShowErr('DL photo is required — tap the photo box to capture.');return;}
+    payload.activityType=g('voDVWhere');
+    payload.location=g('voDVLoc');
+    payload.customerName=g('voDVCust');
+    payload.mobile=g('voDVMobile');
+    payload.soName=g('voDVSO');
+    payload.driverName=g('voDVDriver');
+    payload.dlNumber=g('voDVDL').toUpperCase();
+    payload.dlPhoto=voDVDLPhotoB64;
+    payload.outTime=g('voDVOut');
+    payload.remarks=g('voDVRem');
   } else {
     var aType=($('voACType')||{}).value||'';
     var aLoc=($('voACLoc')||{}).value||'';
@@ -2275,7 +2358,8 @@ async function doVehicleOut(){
     hideLoad();
     if(res&&res.success){
       var lines=[];
-      if(voMode==='TestDrive') lines=[{k:'Customer',v:payload.customerName},{k:'Mobile',v:payload.mobile},{k:'DL No.',v:payload.dlNumber},{k:'SO/TL',v:payload.soName}];
+      if(voMode==='Delivery') lines=[{k:'Delivering at',v:payload.activityType},{k:'Address',v:payload.location},{k:'Customer',v:payload.customerName},{k:'Driver',v:payload.driverName}];
+      else if(voMode==='TestDrive') lines=[{k:'Customer',v:payload.customerName},{k:'Mobile',v:payload.mobile},{k:'DL No.',v:payload.dlNumber},{k:'SO/TL',v:payload.soName}];
       else lines=[{k:'Activity',v:payload.activityType},{k:'Location',v:payload.location},{k:'Driver',v:payload.driverName},{k:'DL No.',v:payload.dlNumber}];
       showSucc('🚗','Vehicle Out Logged',ch.trim().toUpperCase(),lines);
       initVOut();
@@ -2316,8 +2400,8 @@ async function voLoadLive(){
     var h='';
     rows.forEach(function(row){
       voLiveMap[row.rowIdx]=row; // store safely in JS — no JSON in onclick
-      var isTD=row.type==='Test Drive';
-      var badge='<span class="vo-badge '+(isTD?'vo-badge-td':'vo-badge-ac')+'">'+(isTD?'🧑‍💼 Test Drive':'🎪 '+(row.activityType||'Activity'))+'</span>';
+      var isTD=row.type==='Test Drive', isDV=row.type==='Delivery (outside)';
+      var badge='<span class="vo-badge '+(isTD?'vo-badge-td':'vo-badge-ac')+'">'+(isTD?'🧑‍💼 Test Drive':isDV?'🎁 Out for delivery':'🎪 '+(row.activityType||'Activity'))+'</span>';
       var overdue='';
       if(row.expectedReturn){
         var exp=new Date(row.expectedReturn);
@@ -2333,6 +2417,7 @@ async function voLoadLive(){
         +'</div>'
         +'<div style="background:var(--g0);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--g6);line-height:1.7">'
          +(isTD?'👤 <strong>'+(row.customerName||'—')+'</strong> · 📞 '+(row.mobile||'—')+'<br>🏷 SO/TL: '+(row.soName||'—')
+           :isDV?'📍 '+(row.activityType||'')+': '+(row.location||'—')+'<br>👤 <strong>'+(row.customerName||'—')+'</strong> · 📞 '+(row.mobile||'—')+'<br>🧑‍✈️ Driver: '+(row.driverName||'—')+' · SO/TL: '+(row.soName||'—')
                :'📍 '+(row.location||'—')+'<br>👥 SO: '+(row.soName||'—')+' · TL: '+(row.tlName||'—')+'<br>🧑‍✈️ Driver: '+(row.driverName||'—'))
         +'</div>'
         +'<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">'
