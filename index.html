@@ -1612,7 +1612,10 @@ async function syncOffline() {
 var PT_AUTO = (function () {
   var NIGHT = 20 * 60 + 30, MORNING = 8 * 60, IDLE = 15 * 60000, last = Date.now();
   function sess() { try { return JSON.parse(localStorage.getItem('pt_portal') || 'null') || {}; } catch (e) { return {}; } }
-  function exempt(u) { u = u || {}; return /dealer\s*principal|owner/i.test(u.designation || '') || String(u.empId || '').toUpperCase() === 'ADMIN'; }
+  function phone() { return /android|iphone|ipad|ipod|arm|aarch64/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''); }
+  // 25 Dec 2026: a Sales Executive's login on a mobile phone stays until he logs out, his password is changed or he is made inactive
+  function exempt(u) { u = u || {}; var d = u.designation || ''; return /dealer\s*principal|owner/i.test(d) || String(u.empId || '').toUpperCase() === 'ADMIN' ||
+    (phone() && /sales\s*(executive|officer|consultant)|\bdse\b|guest\s*experience/i.test(d)); }
   function istMin(ms) { var d = new Date(ms + 5.5 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
   function cutoff(at) { var d = new Date(at + 5.5 * 3600e3), day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 5.5 * 3600e3 + NIGHT * 60000; return istMin(at) < NIGHT ? day : day + 864e5; }
   function due() {
@@ -1809,6 +1812,7 @@ function boot() {
   if(!canPastAudit()) hide('pastAuditBtn');
   if(!canDeliver()) { var s3=$('sec3Deliver'); if(s3) s3.style.display='none'; }
   if(canSeeAlloc()) show('piAllocAge');
+  liveCheck();
   loadSfx();
   loadAllStock();
   initTransitWatch();
@@ -2064,6 +2068,27 @@ function mkSC(cls,num,lbl,fn) {
   return '<div class="sc '+cls+'" onclick="'+fn+'" style="cursor:pointer"><div class="sn">'+num+'</div><div class="sl">'+lbl+'</div></div>';
 }
 
+// ── LIVE UPDATES (25 Dec 2026) ── what others do shows here by itself, within about 15 seconds.
+// A tiny check runs while the app is on screen; the lists are fetched again only when something changed. Forms are never touched.
+var LIVE = { v: null, busy: false };
+async function liveCheck(){
+  if(!U||document.hidden||LIVE.busy||!isOnline) return;
+  LIVE.busy=true;
+  try{
+    var j=await (await fetch(API+'?action=rev&n='+Date.now())).json();
+    if(j&&j.success&&j.v){
+      var old=LIVE.v; LIVE.v=j.v;
+      if(old!==null&&old!==j.v){
+        await loadAllStock();
+        if(curTab==='Log'&&!($('transitList')&&$('transitList').contains(document.activeElement))) loadTransits(true);
+        if(curTab==='VOut'&&$('voLiveList')&&$('voLiveList').offsetParent!==null) voLoadLive(true);
+        try{ PTTransit.check(); }catch(e){}
+      }
+    }
+  }catch(e){ /* offline or busy: next time */ } finally{ LIVE.busy=false; }
+}
+setInterval(liveCheck,15000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) liveCheck(); });
 // ── ALL STOCK ──
 async function loadAllStock() {
   try {
@@ -2389,9 +2414,9 @@ function fmtDT(val, timeOnly){
 
 // ── CURRENTLY OUT — load live list ──
 var voLiveMap={}; // rowIdx → row object (safe alternative to JSON.stringify in onclick)
-async function voLoadLive(){
+async function voLoadLive(quiet){
   var list=$('voLiveList');
-  if(list)list.innerHTML='<div class="empty" style="padding:40px 0"><div class="e-ic">⏳</div><div class="e-tx">Loading…</div></div>';
+  if(list&&quiet!==true)list.innerHTML='<div class="empty" style="padding:40px 0"><div class="e-ic">⏳</div><div class="e-tx">Loading…</div></div>';
   try{
     var r=await AGET({action:'getVehicleOutLog',filter:'out'});
     if(!list)return;
@@ -3116,8 +3141,8 @@ async function doDeliver() {
 }
 
 // ── TRANSIT / RECEIVE ──
-async function loadTransits() {
-  var el=$('transitList');el.innerHTML=emH('','Loading...','');
+async function loadTransits(quiet) {
+  var el=$('transitList');if(quiet!==true)el.innerHTML=emH('','Loading...','');
   try {
     var d=await AGET({action:'getPendingTransits'});
     var pending=d.transits||d.pending||[];
