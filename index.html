@@ -908,23 +908,6 @@ select.if{-webkit-appearance:none;appearance:none}
  </div></div>
 </div>
 
-<!-- Alloc -->
-<div class="ov z3" id="allocOL" onclick="if(event.target===this)closeOL('allocOL')">
- <div class="sheet"><div class="s-hdl"></div>
- <div class="s-hdr"><div class="s-tit" id="allocTitle">Allocate Vehicle</div><button class="s-cls" onclick="closeOL('allocOL')">&#10005;</button></div>
- <div class="s-body">
-  <div class="v-hero" id="allocCard" style="margin-bottom:14px"></div>
-  <div class="ig"><label class="il">Customer Name *</label><input class="if" id="alcCust" type="text" placeholder="Full name of customer"></div>
-  <div class="ig"><label class="il">Booking Ref</label><input class="if" id="alcRef" type="text" placeholder="e.g. BK-2026-001"></div>
-  <div class="ig"><label class="il">DSE Name</label><input class="if" id="alcDSE" type="text" placeholder="Sales Executive name (optional)"></div>
-  <div class="ig"><label class="il">Team Leader *</label><input class="if" id="alcTL" type="text" placeholder="Team Leader handling this booking"></div>
-  <div class="ig"><label class="il">Expected Delivery Date *</label><input class="if" id="alcDate" type="date"></div>
-  <div class="ig"><label class="il">Remarks</label><input class="if" id="alcRem" type="text" placeholder="Finance, exchange, colour preference..."></div>
-  <div class="al al-err" id="alcErr"></div>
-  <button class="btn btn-dk" onclick="confirmAlloc()">&#10003; Allocate</button>
- </div></div>
-</div>
-
 <!-- Receive -->
 <div class="ov z3" id="rcvOL" onclick="if(event.target===this)closeOL('rcvOL')">
  <div class="sheet"><div class="s-hdl"></div>
@@ -978,7 +961,6 @@ select.if{-webkit-appearance:none;appearance:none}
   <div class="pi-row hidden" id="piStaff" onclick="closeOL('profOL');openStaff()"><span class="pi-ic">&#128101;</span><span style="font-size:14px;font-weight:600">Manage Staff</span></div>
   <div class="pi-row hidden" id="piAudit" onclick="closeOL('profOL');openAuditSetup()"><span class="pi-ic">&#128270;</span><span style="font-size:14px;font-weight:600">Stock Audit</span></div>
   <div class="pi-row" onclick="closeOL('profOL');openMovLog()"><span class="pi-ic">&#128203;</span><span style="font-size:14px;font-weight:600">Movement Log</span></div>
-  <div class="pi-row hidden" id="piAllocAge" onclick="closeOL('profOL');openAllocAge()"><span class="pi-ic">&#9203;</span><span style="font-size:14px;font-weight:600">Allocation Aging</span></div>
   <div class="pi-row" style="display:none" onclick="closeOL('profOL');openCPin()"><span class="pi-ic">&#128273;</span><span style="font-size:14px;font-weight:600">Change PIN</span></div>
   <div class="pi-row" onclick="confirmLogout()"><span class="pi-ic">&#8617;</span><span style="font-size:14px;font-weight:600">Logout</span></div>
  </div></div>
@@ -1096,13 +1078,6 @@ select.if{-webkit-appearance:none;appearance:none}
   </div>
   <div id="mlList"><div class="empty"><div class="e-tx">Select a date</div></div></div>
  </div></div>
-</div>
-
-<!-- Alloc Aging -->
-<div class="ov z82" id="allocAgeOL" onclick="if(event.target===this)closeOL('allocAgeOL')">
- <div class="sheet"><div class="s-hdl"></div>
- <div class="s-hdr"><div><div class="s-tit">&#9203; Allocation Aging</div><div class="s-sub">Oldest allocations first</div></div><button class="s-cls" onclick="closeOL('allocAgeOL')">&#10005;</button></div>
- <div class="s-body" id="allocAgeBody"></div></div>
 </div>
 
 <!-- Audit Setup -->
@@ -1314,13 +1289,13 @@ var _staffRows = [];
 function role() { return U ? U.role.toLowerCase().trim() : ''; }
 // ── PERMISSION MATRIX ──
 // Owner / Sales Manager : All rights
-// Service Manager       : All except allocation (cannot see alloc anywhere)
+// Allocation            : status only, for Owner, Sales Manager, Team Leader and EDP; allotting is done in New Vehicle Billing
+// Service Manager       : All (does not see the allocation status)
 // Sales Team Leader     : Dashboard, Movement, Search, Daily — NO Audit
 // EDP                   : Dashboard, Movement, Search — NO Daily, Audit, Alloc
 // Yard Staff            : Dashboard, Movement, Audit — NO Search, Daily, Past Audit download
 function canLog()         { return ['owner','sales manager','service manager','yard staff','edp','sales team leader'].includes(role()); }
 function canDash()        { return ['owner','sales manager','service manager','edp','sales team leader'].includes(role()); }  // 5: yard staff removed
-function canAlloc()       { return ['owner','sales manager','sales team leader'].includes(role()); }
 function canSeeAlloc()    { return ['owner','sales manager','sales team leader','edp'].includes(role()); }  // 2: EDP added
 function canTkm()         { return ['owner','sales manager','service manager','edp'].includes(role()); }  // 1: service manager added
 function canStaff()       { return role() === 'owner'; }
@@ -1463,7 +1438,7 @@ async function AGET0(p) {
 
 async function APOST(payload) {
   if (!isOnline) {
-    var qa = ['logMovement','allocateVehicle','deallocateVehicle','submitAudit','deliverVehicle','receiveVehicle','addNewVehicle'];
+    var qa = ['logMovement','submitAudit','deliverVehicle','receiveVehicle','addNewVehicle'];
     if (qa.indexOf(payload.action) >= 0) {
       payload._q = nowISO();
       offQ.push(payload);
@@ -1811,7 +1786,6 @@ function boot() {
   if(canAudit())  show('piAudit');
   if(!canPastAudit()) hide('pastAuditBtn');
   if(!canDeliver()) { var s3=$('sec3Deliver'); if(s3) s3.style.display='none'; }
-  if(canSeeAlloc()) show('piAllocAge');
   liveCheck();
   loadSfx();
   loadAllStock();
@@ -2553,22 +2527,17 @@ async function doVehicleReturn(){
     }
   }catch(e){hideLoad();if(err){err.textContent='⚠ Error: '+e.message;err.style.display='block';};}
 }
+// Allocation is done in New Vehicle Billing; here only the status is shown, with the Team Leader's name (26 Dec 2026).
+function alEsc(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function alPill(v){return !canSeeAlloc()?'':v.allocatedTo&&v.allocatedTo.trim()?'<span class="pill p-al">Allocated &middot; '+alEsc(v.allocatedTo)+'</span>':'<span class="pill p-fr">Free</span>';}
 function buildCRdash(v) {
   var loc = v.status==='In Transit'?'In Transit':(v.location||'Unknown');
   var dc = ageCol(v.days);
-  var ab = canSeeAlloc()?(v.allocatedTo&&v.allocatedTo.trim()?'<span class="pill p-al">&#128100; '+v.allocatedTo+'</span>':'<span class="pill p-fr">Free</span>'):'';
+  var ab = alPill(v);
   var btns = '<button class="act act-mv" onclick="openVS(this.dataset.ch)" data-ch="'+v.chassis+'">View</button>';
   // Move: owners, managers, yard staff
   if(canMove() && v.status!=='In Transit') {
     btns += ' <button class="act" style="background:#1A1F3A;color:white;font-size:11px" onclick="openVS(this.dataset.ch)" data-ch="'+v.chassis+'">&#128257; Move</button>';
-  }
-  // Alloc: owner, sales manager, sales team leader
-  if(canAlloc()) {
-    if(v.allocatedTo&&v.allocatedTo.trim()) {
-      btns += ' <button class="act act-fr" onclick="doDealloc(this.dataset.ch)" data-ch="'+v.chassis+'">&#10005; Free</button>';
-    } else if(v.status!=='In Transit') {
-      btns += ' <button class="act act-al" onclick="qAlloc(this.dataset.ch)" data-ch="'+v.chassis+'">&#128278; Alloc</button>';
-    }
   }
   return '<div class="cr">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start">'
@@ -2579,18 +2548,11 @@ function buildCRdash(v) {
     +'<div style="font-size:11px;color:var(--g4);margin-top:3px">'+(v.colour||'')+(v.fuel?' &middot; '+v.fuel:'')+'</div>'
     +(v.mfgYear?'<div style="display:inline-block;background:#1A1F3A;color:white;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;margin-top:5px">MY '+v.mfgYear+'</div>':'')
     +'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'+btns+'</div></div>';
-  var ab = canSeeAlloc()?(v.allocatedTo&&v.allocatedTo.trim()?'<span class="pill p-al">&#128100; '+v.allocatedTo+'</span>':'<span class="pill p-fr">Available</span>'):'';
+  var ab = alPill(v);
   var closeDrill = inDrill?"closeOL('mdOL');closeOL('cdOL');":"";
   var mv = '<button class="act act-mv" onclick="'+closeDrill+'openVS(this.dataset.ch)" data-ch="'+v.chassis+'">View</button>';
   var al = '';
   var rcv = '';
-  if(canAlloc()) {
-    if(v.allocatedTo&&v.allocatedTo.trim()) {
-      al = '<button class="act act-fr" onclick="doDealloc(this.dataset.ch)" data-ch="'+v.chassis+'">&#10005; Free</button>';
-    } else {
-      al = '<button class="act act-al" onclick="qAlloc(this.dataset.ch)" data-ch="'+v.chassis+'">&#128278; Alloc</button>';
-    }
-  }
   // Receive button removed from stock cards per business requirement
   return '<div class="cr">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start">'
@@ -2608,24 +2570,15 @@ var _yrFil="";
 function setYrFil(yr){_yrFil=(yr==="ALL"?"":yr);renderStock();}
 function resetCR(){_crIdx=0;_crMap={};}
 function openCRV(idx){openVS(_crMap[idx]);}
-function doCRAlloc(idx){qAlloc(_crMap[idx]);}
-function doCRDealloc(idx){doDealloc(_crMap[idx]);}
 function buildCR(v,inDrill) {
   var ci=_crIdx++;_crMap[ci]=v.chassis;
   var loc=v.status==='In Transit'?'In Transit':(v.location||'Unknown');
   var dc=ageCol(v.days);
-  var ab=canSeeAlloc()?(v.allocatedTo&&v.allocatedTo.trim()?'<span class="pill p-al">&#128100; '+v.allocatedTo+'</span>':'<span class="pill p-fr">Available</span>'):'';
+  var ab=alPill(v);
   var mv='<button class="act act-mv" onclick="openCRV('+ci+')">View</button>';
   var al='';
   if(canMove()&&v.status!=='In Transit'){
     mv+=' <button class="act" style="background:#1A1F3A;color:white;font-size:11px" onclick="openCRV('+ci+')">&#128257; Move</button>';
-  }
-  if(canAlloc()){
-    if(v.allocatedTo&&v.allocatedTo.trim()){
-      al='<button class="act act-fr" onclick="doCRDealloc('+ci+')">&#10005; Free</button>';
-    } else if(v.status!=='In Transit'){
-      al='<button class="act act-al" onclick="doCRAlloc('+ci+')">&#128278; Alloc</button>';
-    }
   }
   return '<div class="cr">'
     +'<div style="display:flex;justify-content:space-between;align-items:flex-start">'
@@ -2719,23 +2672,14 @@ function openCD(colour,variant,fuel,vehicles) {
     var loc=v.status==='In Transit'?'In Transit':(v.location||'Unknown');
     var ls=LOCST[loc]||{bg:'#F3F4F6',fg:'#374151'};
     var dc=ageCol(v.days);
-    var ab=canSeeAlloc()?(v.allocatedTo&&v.allocatedTo.trim()?'<span class="pill p-al">&#128100; '+v.allocatedTo+'</span>':'<span class="pill p-fr">Available</span>'):'';
+    var ab=alPill(v);
     var mv='<button class="act act-mv" onclick="closeOL(\'cdOL\');closeOL(\'mdOL\');openVS(\''+v.chassis+'\')">View</button>';
     var al='';
-    if(canAlloc()) {
-      al=v.allocatedTo&&v.allocatedTo.trim()?'<button class="act act-fr" onclick="doDealloc(\''+v.chassis+'\')">&#10005; Free</button>':'<button class="act act-al" onclick="qAlloc(\''+v.chassis+'\')">&#128278; Alloc</button>';
-    }
     html+='<div class="ccard"><div style="display:flex;justify-content:space-between;gap:8px"><div style="flex:1"><div style="font-size:13px;font-family:monospace;font-weight:700">'+v.chassis+'</div><div style="font-size:11px;color:var(--red);margin-top:2px">'+(v.suffix||'')+'</div></div><div style="text-align:right;flex-shrink:0">'+(v.mfgYear?'<div style="background:#1A1F3A;color:white;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;margin-bottom:4px">MY '+v.mfgYear+'</div>':'')+'<div style="font-size:22px;font-weight:900;color:'+dc+'">'+(v.days||0)+'</div><div style="font-size:9px;color:var(--g4)">days</div></div></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"><span class="pill" style="background:'+ls.bg+';color:'+ls.fg+'">'+loc+'</span>'+ab+'</div><div style="display:flex;gap:6px;margin-top:8px">'+mv+al+'</div></div>';
   });
   $('cdBody').innerHTML = html||emH('','No vehicles','');
   openOL('cdOL');
 }
-function qAlloc(chassis) {
-  activeV = allStock.find(function(x){return x.chassis===chassis;})||{chassis:chassis};
-  closeOL('mdOL'); closeOL('cdOL');
-  openAllocModal();
-}
-
 // ── AGE DRILL ──
 function openAgeDrillAlloc(modelKey,type){
   var modelName=decodeURIComponent(modelKey);
@@ -2745,7 +2689,7 @@ function openAgeDrillAlloc(modelKey,type){
     if(type==='alloc') return v.allocatedTo&&v.allocatedTo.trim();
     return !v.allocatedTo||!v.allocatedTo.trim();
   });
-  var title=type==='alloc'?modelName+' — Allocated':modelName+' — Available';
+  var title=type==='alloc'?modelName+' — Allocated':modelName+' — Free';
   $('mdTitle').textContent=title;
   $('mdSub').textContent=vs.length+' vehicle'+(vs.length!==1?'s':'');
   $('mdBody').innerHTML=vs.length?vs.map(function(v){return buildCRdash(v);}).join(''):emH('','No vehicles','');
@@ -2799,9 +2743,9 @@ async function renderVS() {
   h+='<div class="dg"><div class="di"><div class="di-l">Location</div><div class="di-v">'+locPill(loc)+'</div></div><div class="di"><div class="di-l">Age</div><div class="di-v" style="color:'+dc+'">'+(v.days||0)+' days</div></div><div class="di"><div class="di-l">Colour</div><div class="di-v">'+(v.colour||'—')+'</div></div><div class="di"><div class="di-l">Fuel</div><div class="di-v">'+(v.fuel||'—')+'</div></div><div class="di"><div class="di-l">Mfg Year</div><div class="di-v" style="font-weight:700">'+mfgStr+'</div></div><div class="di"><div class="di-l">Interior</div><div class="di-v">'+(v.interior||'—')+'</div></div></div>';
   if(canSeeAlloc()) {
     if(v.allocatedTo&&v.allocatedTo.trim()) {
-      h+='<div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:var(--r);padding:14px;margin-bottom:12px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;opacity:.7">Allocated To</div><div style="font-size:17px;font-weight:800;margin-top:4px;color:#92400E">&#128100; '+v.allocatedTo+'</div>'+(v.allocBookingRef?'<div style="font-size:12px;margin-top:3px;color:#B45309">Ref: '+v.allocBookingRef+'</div>':'')+'<div style="margin-top:8px;display:flex;gap:8px">'+(canAlloc()?'<button class="btn btn-gy btn-sm" style="flex:1" onclick="openAllocModal()">\u270f Update</button><button class="btn btn-gy btn-sm" style="flex:1" onclick="doDealloc(\''+v.chassis+'\')">&#10005; Remove</button>':'')+'</div></div>';
+      h+='<div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:var(--r);padding:14px;margin-bottom:12px"><div style="font-size:17px;font-weight:800;color:#92400E">Allocated</div><div style="font-size:13px;margin-top:3px;color:#92400E">Team Leader: <b>'+alEsc(v.allocatedTo)+'</b></div></div>';
     } else {
-      h+='<div style="background:var(--gns);border:1px solid #A7F3D0;border-radius:var(--r);padding:14px;margin-bottom:12px"><div style="font-size:15px;font-weight:700;color:var(--gn)">&#10003; Available \u2014 Not Allocated</div>'+(canAlloc()?'<button class="btn btn-dk btn-sm mt8" onclick="openAllocModal()">&#128278; Allocate to Customer</button>':'')+'</div>';
+      h+='<div style="background:var(--gns);border:1px solid #A7F3D0;border-radius:var(--r);padding:14px;margin-bottom:12px"><div style="font-size:17px;font-weight:800;color:var(--gn)">Free</div></div>';
     }
   }
   if(canLog()) {
@@ -3364,53 +3308,6 @@ function openTkmList() {
   openOL('tkmListOL');
 }
 
-// ── ALLOCATION ──
-function openAllocModal() {
-  if(!activeV) return;
-  $('allocTitle').textContent=activeV.allocatedTo?'Update Allocation':'Allocate Vehicle';
-  $('allocCard').innerHTML='<div style="font-size:18px;font-weight:900;color:white">'+(activeV.model||'')+'</div><div style="font-size:13px;opacity:.65;margin-top:4px;color:white">'+(activeV.variant||'')+'</div><div style="font-size:12px;color:#FF7070;font-weight:700;margin-top:3px">'+(activeV.suffix||'')+'</div><div style="font-size:11px;font-family:monospace;opacity:.5;margin-top:6px;color:white">'+(activeV.chassis||'')+'</div>';
-  sv('alcCust',activeV.allocatedTo||'');sv('alcRef',activeV.allocBookingRef||'');sv('alcDSE',activeV.allocDSE||'');sv('alcTL',activeV.allocTL||'');sv('alcDate','');sv('alcRem','');
-  $('alcDate').min=today();hal('alcErr');
-  openOL('allocOL');
-}
-async function confirmAlloc() {
-  var cust=gv('alcCust'),ref=gv('alcRef'),dse=gv('alcDSE'),tl=gv('alcTL'),date=gv('alcDate'),rem=gv('alcRem');
-  if(!cust){sal('alcErr','&#9888; Customer name required.');return;}
-  if(!tl){sal('alcErr','&#9888; Team Leader name required.');return;}
-  if(!date){sal('alcErr','&#9888; Delivery date required.');return;}
-  hal('alcErr');closeOL('allocOL');showLoad('Allocating...');
-  try {
-    var r=await APOST({action:'allocateVehicle',chassis:activeV.chassis,allocatedTo:cust,allocBookingRef:ref,allocDSE:dse,allocTL:tl,allocDeliveryDate:date,allocRemarks:rem,allocatedBy:U.name,timestamp:nowISO()});
-    hideLoad();
-    if(r.success||r.offline) {
-      activeV.allocatedTo=cust;activeV.allocBookingRef=ref;activeV.allocDSE=dse;activeV.allocTL=tl;
-      var stk=allStock.find(function(x){return x.chassis===activeV.chassis;});if(stk){stk.allocatedTo=cust;stk.allocBookingRef=ref;stk.allocDSE=dse;stk.allocTL=tl;}
-      var _m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      var _dp=date.split('-');
-      var _dfmt=_dp.length===3?_dp[2]+' '+_m[parseInt(_dp[1])-1]+' '+_dp[0]:date;
-      var _rows=[{k:'Chassis',v:activeV.chassis},{k:'Customer',v:cust}];
-      if(dse)_rows.push({k:'DSE',v:dse});
-      if(tl) _rows.push({k:'Team Leader',v:tl});
-      _rows.push({k:'Delivery Date',v:_dfmt});
-      showSucc('🎉','Allocated!',cust+' — '+activeV.model+' '+activeV.variant,_rows);
-      if(curTab==='Stock') renderStock();
-    } else alert('Failed: '+(r.error||'Unknown'));
-  } catch(e) { hideLoad();alert('Error: '+e.message); }
-}
-async function doDealloc(chassis) {
-  // confirm removed - proceed directly
-  showLoad('Removing allocation...');
-  try {
-    var r=await APOST({action:'deallocateVehicle',chassis:chassis,deallocBy:U.name,timestamp:nowISO()});
-    hideLoad();
-    if(r.success||r.offline){
-      var v=allStock.find(function(x){return x.chassis===chassis;});if(v){v.allocatedTo='';v.allocBookingRef='';}
-      showSucc('✅','De-allocated','Vehicle is now available.',[{k:'Chassis',v:chassis}]);
-      if(curTab==='Stock') renderStock();
-    } else alert('Failed: '+(r.error||'Unknown'));
-  } catch(e) { hideLoad();alert('Error: '+e.message); }
-}
-
 // ── BULK TRAILER ──
 function openTrailer() {
   TS={step:1,src:'TKM',loc:'Stockyard',det:{},vehs:[]};
@@ -3517,7 +3414,6 @@ function openProf() {
   $('profNm').textContent=U.name;$('profRl').textContent=U.role+' \u2014 Planet Toyota';
   if(canStaff())show('piStaff');else hide('piStaff');
   if(canAudit())show('piAudit');else hide('piAudit');
-  if(canSeeAlloc())show('piAllocAge');else hide('piAllocAge');
   openOL('profOL');
 }
 function openStaff() { resetSF(); loadStaffList(); openOL('staffOL'); }
@@ -3610,19 +3506,6 @@ function renderML() {
     var c=TC[m.type]||'var(--g4)',l=TL[m.type]||m.type;
     return '<div class="ml-row"><div style="width:8px;height:8px;border-radius:50%;background:'+c+';flex-shrink:0;margin-top:4px"></div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between"><span style="font-size:12px;font-family:monospace;font-weight:700">'+m.chassis+'</span><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.06)">'+l+'</span></div><div style="font-size:12px;color:var(--g6);margin-top:2px">'+(m.modelVar||'')+'</div><div style="font-size:11px;color:var(--g4);margin-top:2px">'+(m.from?m.from+' \u2192 '+(m.to||''):(m.to||''))+' \u00b7 '+(m.staff||'')+'</div></div><div style="font-size:10px;color:var(--g4);flex-shrink:0;text-align:right;min-width:64px">'+(m.timestamp||'')+'</div></div>';
   }).join('');
-}
-
-// ── ALLOC AGING ──
-function openAllocAge() {
-  var items=allStock.filter(function(v){return v.allocatedTo&&v.allocatedTo.trim()&&v.status!=='Delivered';}).sort(function(a,b){return parseInt(b.days||0)-parseInt(a.days||0);});
-  $('allocAgeBody').innerHTML=items.length?
-    '<div class="al al-info" style="display:flex;margin-bottom:12px">Allocated vehicles sorted by age.</div>'
-    +items.map(function(v){
-      var d=parseInt(v.days)||0,col=d>=30?'var(--red)':d>=15?'var(--tr)':'var(--am)';
-      return '<div class="ccard"><div style="display:flex;justify-content:space-between;gap:8px"><div style="flex:1"><div style="font-size:13px;font-family:monospace;font-weight:700">'+v.chassis+'</div><div style="font-size:11px;color:var(--red);margin-top:2px">'+v.model+' '+v.variant+' '+(v.suffix||'')+'</div></div><div style="text-align:right;flex-shrink:0"><div style="font-size:22px;font-weight:900;color:'+col+'">'+d+'</div><div style="font-size:9px;color:var(--g4)">days old</div></div></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"><span class="pill p-al">&#128100; '+v.allocatedTo+'</span> '+locPill(v.location||'Unknown')+'</div>'+(v.allocBookingRef?'<div style="font-size:11px;color:var(--g4);margin-top:3px">Ref: '+v.allocBookingRef+'</div>':'')+'<div style="display:flex;gap:6px;margin-top:8px"><button class="act act-mv" onclick="closeOL(\'allocAgeOL\');openVS(\''+v.chassis+'\')">View</button><button class="act act-fr" onclick="doDealloc(\''+v.chassis+'\')">&#10005; Free</button></div></div>';
-    }).join('')
-    :emH('✅','No active allocations','');
-  openOL('allocAgeOL');
 }
 
 // ── AUDIT ──
@@ -4270,7 +4153,7 @@ function openDD(type) {
     h+='<div style="display:flex;align-items:center;gap:8px"><span style="background:var(--red);color:white;font-size:13px;font-weight:900;padding:3px 12px;border-radius:10px">'+vm[m].length+'</span><span style="font-size:12px;color:var(--g4)" class="tgl-arr">▼</span></div></div>';
     h+='<div id="'+mid+'" style="display:none;padding:0 12px 12px">';
     vm[m].forEach(function(v){
-      var ab=v.allocatedTo!==undefined?(v.allocatedTo?'<span class="pill p-al">&#128100; '+v.allocatedTo+'</span>':'<span class="pill p-fr">Free</span>'):'';
+      var ab=v.allocatedTo!==undefined?alPill(v):'';
       h+='<div class="ccard" style="margin-top:8px;cursor:pointer" onclick="closeOL(&quot;ddOL&quot;);openVS(this.dataset.ch)" data-ch="'+v.chassis+'">';
       h+='<div style="display:flex;justify-content:space-between;align-items:flex-start">';
       h+='<div><div style="font-size:13px;font-family:monospace;font-weight:700">'+v.chassis+'</div>';
@@ -4425,7 +4308,7 @@ function dlPDF(groupBy,locFilter){
     Object.keys(groups[loc]).sort().forEach(function(m){
       rows+='<tr style="background:#F3F4F6"><td colspan="7" style="padding:7px 12px;font-weight:800;font-size:13px;color:#1F2937">'+m+' ('+groups[loc][m].length+')</td></tr>';
       groups[loc][m].forEach(function(v,i){
-        var al=v.allocatedTo?v.allocatedTo:'Free';
+        var al=v.allocatedTo?'Allocated, '+alEsc(v.allocatedTo):'Free';
         rows+='<tr><td style="padding:5px 10px;font-size:11px">'+(i+1)+'</td><td style="padding:5px 10px;font-family:monospace;font-size:11px">'+v.chassis+'</td><td style="padding:5px 10px;font-size:11px">'+v.model+' '+v.variant+'</td><td style="padding:5px 10px;font-size:11px">'+(v.suffix||'')+'</td><td style="padding:5px 10px;font-size:11px">'+v.colour+'</td><td style="padding:5px 10px;font-size:11px;font-weight:800;color:#1A1F3A">'+(v.mfgYear||'—')+'</td><td style="padding:5px 10px;font-size:11px">'+(v.days||0)+' days</td><td style="padding:5px 10px;font-size:11px">'+al+'</td></tr>';
       });
     });
@@ -4446,11 +4329,11 @@ function dlExcel(groupBy,locFilter){
     });
   }
   var subtitle=(locFilter&&locFilter!=='Full Dealership'?locFilter:(stkFil==='ALL'?'All Locations':stkFil))+'_'+(groupBy||'location');
-  var hdr=['Location','Model','Chassis','Variant','Suffix','Colour','Fuel','Mfg Year','Age (Days)','Status','Allocated To'];
+  var hdr=['Location','Model','Chassis','Variant','Suffix','Colour','Fuel','Mfg Year','Age (Days)','Status','Free / Allocated','Team Leader'];
   var rows=[hdr];
   items.forEach(function(v){
     var loc=v.status==='In Transit'?'In Transit':(v.location||'Unknown');
-    rows.push([loc,v.model||'',v.chassis||'',v.variant||'',v.suffix||'',v.colour||'',v.fuel||'',v.mfgYear||'',v.days||0,v.status||'',v.allocatedTo||'']);
+    rows.push([loc,v.model||'',v.chassis||'',v.variant||'',v.suffix||'',v.colour||'',v.fuel||'',v.mfgYear||'',v.days||0,v.status||'',v.allocatedTo?'Allocated':'Free',v.allocatedTo||'']);
   });
   var csv=rows.map(function(r){return r.map(function(x){var s=String(x).split('"').join('""');return '"'+s+'"';}).join(',');}).join('\n');
   var blob=new Blob([csv],{type:'text/csv'});
